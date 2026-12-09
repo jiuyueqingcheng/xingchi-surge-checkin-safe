@@ -34,4 +34,14 @@ PASS 刷新401冻结凭据要求重新捕获
 PASS 跨日旧attempt允许新的一次提交
 PASS 捕获损坏锁拒绝覆盖
 PASS 锁释放失败有明确通知
-36/36 tests passed (offline Node VM; no live login/checkin)
+PASS 捕获缺省参数关闭且不读响应存储通知
+PASS 捕获false严格零副作用
+PASS 非法参数不会开启捕获或泄露原文
+PASS 明确true开启捕获且提示手动关闭不声称自动关闭
+PASS 捕获关闭不覆盖旧凭据和防重记录
+PASS 捕获开启阻止签到刷新并不读写任何持久数据
+PASS 签到缺失参数安全停止
+PASS 签到非法参数安全停止并脱敏
+PASS 捕获开关改回false恢复签到兼容旧存储
+PASS 统一模块单参数默认false并传递两个脚本
+46/46 tests passed (offline Node VM; no live login/checkin)

@@ -24,6 +24,9 @@ async function run(file, config={}) {
     $response:config.response||{status:200,body:JSON.stringify({code:0,data:{access_token:SECRET+'access',refresh_token:SECRET+'refresh',expires_in:3600}})},
     $httpClient:{}
   };
+  if (!config.omitArgument) context.$argument = Object.prototype.hasOwnProperty.call(config, 'argument') ? config.argument : (file === 'capture.js' ? 'true' : 'false');
+  const touched=[];
+  for (const key of (config.forbidGlobals || [])) Object.defineProperty(context, key, {get(){touched.push(key);throw Error('forbidden global');}});
   for(const method of ['get','post'])context.$httpClient[method]=(opts,cb)=>{
     calls.push({method,...opts}); const item=queue.shift();
     try {
@@ -41,6 +44,7 @@ async function run(file, config={}) {
   await Promise.resolve();
   if(harnessError)throw harnessError;
   assert.strictEqual(done,1); assert(!logs.join('\n').includes(SECRET),'secret leaked'); assert.strictEqual(queue.length,0,'unused fixtures');
+  assert.deepStrictEqual(touched, [], 'forbidden globals were accessed');
   return {store,logs,calls,writes,result};
 }
 const tests=[];function test(name,fn){tests.push([name,fn]);}
@@ -80,4 +84,16 @@ test('刷新401冻结凭据要求重新捕获',async()=>{const r=await run('chec
 test('跨日旧attempt允许新的一次提交',async()=>{const r=await run('checkin.js',{store:{[K]:creds(),[A]:JSON.stringify({day:'2026-01-09'})},queue:[state(),data({}),state(true)]});assert.strictEqual(r.calls.filter(x=>x.method==='post').length,1);});
 test('捕获损坏锁拒绝覆盖',async()=>{const r=await run('capture.js',{store:{[L]:'{}'}});assert(!r.store[K]);});
 test('锁释放失败有明确通知',async()=>{const r=await run('checkin.js',{queue:[state(true)],failWrite:(k,v)=>k===L&&JSON.parse(v).until===0});assert(r.logs.some(x=>x.includes('锁释放失败')));});
+const forbiddenCapture=['$request','$response','$persistentStore','$notification','console'];
+function inactive(r) { assert.strictEqual(r.calls.length,0);assert.strictEqual(r.writes.length,0); }
+test('捕获缺省参数关闭且不读响应存储通知',async()=>{const r=await run('capture.js',{omitArgument:true,forbidGlobals:forbiddenCapture});inactive(r);assert.strictEqual(r.logs.length,0);});
+test('捕获false严格零副作用',async()=>{const r=await run('capture.js',{argument:'false',forbidGlobals:forbiddenCapture});inactive(r);assert.strictEqual(r.logs.length,0);});
+test('非法参数不会开启捕获或泄露原文',async()=>{for(const argument of ['',true,false,1,0,null,undefined,'TRUE','True',' true','true ','1','yes','capture_enabled=true','{{{capture_enabled}}}',SECRET,{toString(){throw Error(SECRET);}}]){const r=await run('capture.js',{argument,forbidGlobals:forbiddenCapture});inactive(r);assert.strictEqual(r.logs.length,0);}});
+test('明确true开启捕获且提示手动关闭不声称自动关闭',async()=>{const r=await run('capture.js',{argument:'true',store:{}});assert.deepStrictEqual(r.writes,[K]);assert(r.logs.some(x=>x.includes('手动将模块参数 capture_enabled 改为 false')));assert(r.logs.some(x=>x.includes('不会自动修改')));});
+test('捕获关闭不覆盖旧凭据和防重记录',async()=>{const store={[K]:creds(),[A]:'existing-attempt',[L]:'existing-lock'},before=JSON.stringify(store);const r=await run('capture.js',{argument:'false',store});inactive(r);assert.strictEqual(JSON.stringify(store),before);});
+test('捕获开启阻止签到刷新并不读写任何持久数据',async()=>{const store={[K]:creds({expires_at:NOW})},before=JSON.stringify(store);const r=await run('checkin.js',{argument:'true',store,forbidGlobals:['$persistentStore']});inactive(r);assert.strictEqual(JSON.stringify(store),before);assert(r.logs.some(x=>x.includes('不签到也不刷新')));});
+test('签到缺失参数安全停止',async()=>{const r=await run('checkin.js',{omitArgument:true,forbidGlobals:['$persistentStore']});inactive(r);assert(r.logs.some(x=>x.includes('参数缺失或无效')));});
+test('签到非法参数安全停止并脱敏',async()=>{for(const argument of ['',true,false,null,undefined,'FALSE',' false','false ','0','{{{capture_enabled}}}',SECRET]){const r=await run('checkin.js',{argument,forbidGlobals:['$persistentStore']});inactive(r);assert(r.logs.some(x=>x.includes('参数缺失或无效')));}});
+test('捕获开关改回false恢复签到兼容旧存储',async()=>{const store={[K]:creds()};inactive(await run('checkin.js',{store,argument:'true'}));const r=await run('checkin.js',{store,argument:'false',queue:[state(true)]});assert.strictEqual(r.calls.length,1);assert.strictEqual(r.writes.filter(k=>k===K).length,0);});
+test('统一模块单参数默认false并传递两个脚本',async()=>{const text=fs.readFileSync(path.join(ROOT,'Xingchi.sgmodule'),'utf8');assert(text.includes('#!arguments=capture_enabled:false\n'));assert(text.includes('#!arguments-desc='));assert.strictEqual((text.match(/argument="\{\{\{capture_enabled\}\}\}"/g)||[]).length,2);assert.strictEqual((text.match(/type=/g)||[]).length,2);assert(text.includes('hostname = %APPEND% xingchiapi.com'));assert.strictEqual((text.match(/script-path=https:\/\/cdn\.jsdelivr\.net\/gh\/jiuyueqingcheng\/xingchi-surge-checkin-safe@[0-9a-f]{40}\/(capture|checkin)\.js/g)||[]).length,2);});
 (async()=>{let passed=0;for(const [name,fn] of tests){try{await fn();console.log('PASS '+name);passed++;}catch(e){console.error('FAIL '+name+' '+e.stack);process.exitCode=1;}}console.log(`${passed}/${tests.length} tests passed (offline Node VM; no live login/checkin)`);})();

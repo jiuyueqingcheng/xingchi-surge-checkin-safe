@@ -46,6 +46,17 @@
 - 每轮最多一次刷新和一次签到POST；最大正常链路5个HTTP请求、每个30秒，210秒总超时，240秒锁。
 - 未承诺永久续期、服务端签到必成功、cron必达或真实账单/余额到账。
 
+## v1.1.0 模块参数核对与选择
+
+通过验证 TLS 的 HTTPS 再次读取官方 module / scripting overview / scripting api 页面：
+
+- https://manual.nssurge.com/profile/module.html 的 Parameter Tables：`#!arguments=capture_enabled:false` 用冒号声明默认值；`#!arguments-desc` 是整个参数表的一段说明，不是逐参数属性；参数值由模块实例保存。`{{{capture_enabled}}}` 是大小写敏感的文本占位符，应用模块前替换。query-string 声明与 `%PARAMETER%` 不支持；`%APPEND%` 是独立合并操作符。
+- 官方示例直接给出 `[MITM] hostname = {{{hostname}}}`，因此 hostname 文本参数替换合法；但文档没有提供可验证的条件表达式把布尔 false/true 映射成“无hostname/指定hostname”。不能据此推断支持条件模板，故选择固定 hostname + 严格脚本开关，不增加第二个 hostname 参数。
+- https://manual.nssurge.com/scripting/overview.html 规定 `argument` 是任意字符串；https://manual.nssurge.com/scripting/api.html 规定 `$argument` 是声明传入的字符串，未配置时不存在。模块两个脚本均使用 `argument="{{{capture_enabled}}}"`。
+- 捕获只有字符串 `true` 才进入其余代码；关闭、缺失、非法值在请求/响应/存储/通知/日志访问前 `$done({})`。签到只有字符串 `false` 才进入业务，缺失和非法值也停止，避免未替换参数默认放行。
+- 开关不改变 `requires-body=true`、MITM或已有运行实例；Surge仍可能解密并缓冲响应。README明确日常运行无需MITM、如何按需管理及等待已有实例结束。无原子互斥/绝对无解密承诺。
+- 参数表官方标题标注 Mac 5.5.0+，未列 iOS 最低版本；推荐最新稳定版，不虚构 iOS 支持起点。全部是文档核对和Node模拟，未做Surge实机解析/安装。
+
 ## 验证方式
 
 `node --check capture.js`、`node --check checkin.js`、`node tests/test.js`。Node v22.23.4。离线mock测试见TEST-RESULTS.txt。测试没有真实网络请求；HTTP重定向测试验证脚本配置和30x处理，不模拟真实Surge网络栈自动跳转行为。

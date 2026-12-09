@@ -1,0 +1,12 @@
+#!name=星驰签到（签到+临时捕获）
+#!desc=单一模块：默认仅每日签到；首次登录/失效重捕获时将 capture_enabled 改为 true。成功后关闭网页（不要点退出登录）并改回 false；脚本不会自动修改模块参数。
+#!arguments=capture_enabled:false
+#!arguments-desc=capture_enabled 只接受 false/true；false=不读取/处理捕获响应，仅签到，默认值。true=暂停签到和刷新并允许捕获；完成后务必手动改回 false。此开关不条件控制 MITM。
+
+[Script]
+xingchi-checkin = type=cron, cronexp="0 9 * * *", script-path=https://cdn.jsdelivr.net/gh/jiuyueqingcheng/xingchi-surge-checkin-safe@3b1d22dacdaf879e5ec17006c66e560946e9a842/checkin.js, argument="{{{capture_enabled}}}", timeout=210, wake-system=1
+xingchi-capture = type=http-response, pattern=^https://xingchiapi\.com/api/v1/auth/(login|login/2fa|refresh)$, requires-body=true, max-size=262144, script-path=https://cdn.jsdelivr.net/gh/jiuyueqingcheng/xingchi-surge-checkin-safe@3b1d22dacdaf879e5ec17006c66e560946e9a842/capture.js, argument="{{{capture_enabled}}}", timeout=10
+
+[MITM]
+# 未采用无官方验证的布尔条件 MITM 模板；此域名始终在模块中。开关=false时捕获脚本严格不读响应。
+hostname = %APPEND% xingchiapi.com

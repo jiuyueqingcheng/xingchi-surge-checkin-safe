@@ -1,4 +1,4 @@
-# 星驰签到 · Surge 远程双模块（v1.0.0）
+# 星驰签到 · Surge 统一模块（v1.1.0）
 
 ## 安全边界
 
@@ -6,41 +6,59 @@
 
 这不是账号套餐/付费订阅的自动续费，而是登录凭据的自动续期与每日签到。refresh token 可能被服务器撤销、过期或轮换，**不保证永久有效**。
 
-## 文件
+## 文件与升级
 
-- `xingchi-capture.sgmodule`：临时凭据捕获模块。
-- `xingchi-run.sgmodule`：每天设备本地时间 09:00 运行的模块，无 MITM 配置。
-- `capture.js` / `checkin.js`：Surge 下载后在本机执行的脚本；模块固定引用提交 SHA，不跟随 main 自动更换脚本。
-- `tests/test.js`：离线 Node VM 测试；`TEST-RESULTS.txt` 为执行结果。
-- `SOURCE-API-NOTES.md`：官方文档、前端接口证据与未实测边界。
+- `Xingchi.sgmodule`：唯一推荐安装入口，内含每日签到和临时捕获两个脚本声明。
+- `capture.js` / `checkin.js`：保持分离、均在本机执行；模块固定引用不可变提交 SHA。
+- `xingchi-capture.sgmodule` / `xingchi-run.sgmodule`：保留 v1.0.0 历史文件（已弃用），仍固定旧脚本；**不要与新版同时启用**。
+- `tests/test.js`、`TEST-RESULTS.txt`：离线测试及结果。`SOURCE-API-NOTES.md`：官方依据及边界。
 
-## Surge 要求与远程安装（重要）
+## Surge 要求与单模块安装
 
-使用支持脚本的 Surge；HTTP 安全选项要求 **Surge iOS 5.9.0+ / Mac 5.5.0+**，推荐最新稳定版。cron 模块的 `wake-system=1` 为 iOS 唤醒选项。
+使用支持模块参数表的最新稳定版 Surge。HTTP 安全选项要求 iOS 5.9.0+ / Mac 5.5.0+；官方参数表章节标注 Mac 5.5.0+，没有给出 iOS 参数表最低版本，本项目不猜测。若看不到参数表或占位符未展开，不要继续捕获；升级 Surge。参数异常时脚本安全停止，不以字符串真值猜测。`wake-system=1` 是 iOS 唤醒选项。
 
-本发布位于独立仓库 `jiuyueqingcheng/xingchi-surge-checkin-safe`，不会覆盖既有 `xingchi-surge-checkin` 旧版。若装过旧版，请先停用旧签到/捕获模块，避免并行运行；新版本需要重新手工登录捕获。
+1. **先停用旧的两个星驰模块**，包括本地版、v1.0.0及其他仓库版本，并等待正在运行的脚本结束（不确定时至少4分钟）。不要安装多个副本。
+2. 只安装 `Xingchi.sgmodule`，不要当作完整代理配置导入。
+3. 默认 `capture_enabled=false`。同设备 v1.0.0 已有有效凭据可直接沿用，无需为升级强制重新登录；更早的非兼容版本按首次捕获流程处理。
 
-在 Surge 模块管理界面选择从 URL 安装，分别粘贴以下两个模块地址（v1.0.0 发布标签）：
+发布标签下载（最终发布报告另附更严格的固定最终提交 SHA 安装链接）：
 
-- 临时捕获：https://raw.githubusercontent.com/jiuyueqingcheng/xingchi-surge-checkin-safe/v1.0.0/xingchi-capture.sgmodule
-- 每日运行：https://raw.githubusercontent.com/jiuyueqingcheng/xingchi-surge-checkin-safe/v1.0.0/xingchi-run.sgmodule
+https://cdn.jsdelivr.net/gh/jiuyueqingcheng/xingchi-surge-checkin-safe@v1.1.0/Xingchi.sgmodule
 
-[安装临时捕获模块](surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjiuyueqingcheng%2Fxingchi-surge-checkin-safe%2Fv1.0.0%2Fxingchi-capture.sgmodule) · [安装每日运行模块](surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjiuyueqingcheng%2Fxingchi-surge-checkin-safe%2Fv1.0.0%2Fxingchi-run.sgmodule)
+[安装统一模块](surge:///install-module?url=https%3A%2F%2Fcdn.jsdelivr.net%2Fgh%2Fjiuyueqingcheng%2Fxingchi-surge-checkin-safe%40v1.1.0%2FXingchi.sgmodule)
 
-GitHub 网页可能不允许直接打开自定义 scheme；遇到这种情况请复制上面的 HTTPS 地址到 Surge 模块管理界面，不要当作完整代理配置导入。安装链接语法已依据 [Surge 官方 URL Scheme 文档](https://manual.nssurge.com/tools/url-scheme.html) 核对；未在设备上实际点击安装。
+如 GitHub 网页无法打开自定义 scheme，请将 HTTPS 地址复制到 Surge 模块管理的 URL 安装入口。语法依据 [官方 URL Scheme](https://manual.nssurge.com/tools/url-scheme.html)，未实际点击安装。
 
-模块通过 HTTPS 下载固定提交 `cd1383696d6186dd76603f085529d8161fc32078` 的脚本，无需摆放本地 JS。下载托管服务会看到普通下载请求；脚本的账号 API 请求仍仅发往 `xingchiapi.com`，凭据不上传 GitHub/CDN。请先核对源码再安装，只按下方步骤分阶段启用，捕获模块不要常驻。
+模块通过 HTTPS 下载固定提交 `3b1d22dacdaf879e5ec17006c66e560946e9a842` 的脚本，无需放置本地 JS。GitHub/CDN仅处理普通脚本下载，账号 API 请求仍仅发往 `xingchiapi.com`，凭据不上传托管服务。
 
-发布报告另提供固定最终提交 SHA 的模块链接，比可移动标签更严格地固定模块内容。
+## 捕获开关：仅修改一个参数
 
-## 第一次使用
+在 **Surge → 模块 → 本模块 → 参数编辑**（具体界面名称随版本变化）找到 `capture_enabled`，输入小写 `true` 或 `false`，保存/应用。不填写 `capture_enabled=true` 整串、不加引号、不加空格，不修改 JS。
 
-1. **暂不启用运行模块**，确认没有正在执行的签到脚本。
-2. 安装并暂时启用 `xingchi-capture.sgmodule`。仅为 `xingchiapi.com` 开启 MITM，按 Surge 的标准流程安装并信任其 CA 证书，并启用 MITM 功能。模块只追加该域名，不改动已有域名；请自行检查已有配置是否包含更宽泛的 MITM 规则。
-3. 在流量确实经过 Surge 的浏览器中打开你平时使用的星驰官方登录页，手工输入邮箱密码，完成 Turnstile 和必要的 2FA。不要使用本模块代填或代过验证码。
-4. 看到“凭据已保存在本机”的通知后，**立即关闭所有星驰网页/标签页和其他使用同一登录会话的客户端**，随后**禁用捕获模块**。不要在网页里点击“退出登录”：退出登录可能撤销刚捕获的 refresh token。已有登录状态未触发捕获时，需要重新完成正常登录。
-5. 再启用 `xingchi-run.sgmodule`，在 Surge 脚本管理/编辑器选择 `xingchi-checkin` 手动运行一次。确认输出是“今日已签到”或“通过最终查询确认今日签到”，而非只有提交成功。
-6. 保持 Surge 正常运行并允许所需通知/后台能力。之后每天 **设备时区09:00** 尝试执行；API 与防重日期固定使用 **Asia/Shanghai**。设备在其他时区时，这两者可能不是同一天。
+| 参数值 | 捕获脚本 | 签到脚本 |
+| --- | --- | --- |
+| `false`（模块默认） | 立即透传，不读请求/响应、不读写存储、不通知/记录日志 | 正常查询、必要时刷新与签到 |
+| `true` | 允许处理匹配的正常登录成功响应 | 启动即停止，不读写存储、不联网、不刷新 |
+| 缺失或其他值 | 立即透传、零捕获副作用 | 安全停止，仅固定脱敏提示 |
+
+捕获成功**不会自动修改模块参数**。必须手动改回 `false`，否则每日签到会持续跳过。脚本编辑器直接运行文件若未传入 `argument="false"` 也会安全停止；手动测试请运行模块中带参数的 `xingchi-checkin` 声明。
+
+### MITM 局限（务必阅读）
+
+官方 `#!arguments=name:default` 与 `{{{name}}}` 是文本替换，支持替换 hostname 文本，但没有在所核对文档中找到可验证的“布尔开关条件增删 hostname”机制。不把 `false` 冒充合法禁用域名，也不使用未经证实的模板表达式；为保持单一布尔开关，本模块固定追加 `xingchiapi.com`。
+
+因此 **`capture_enabled=false` 只禁止脚本捕获处理，不代表关闭 MITM 或完全不解密**。模块的 `requires-body=true` 声明仍存在，Surge 可能解密/缓冲响应，即使 JS 不读取。不要把开关当作防抓包/禁止解密开关。
+
+捕获时按 Surge 标准流程安装并信任 CA、启用 MITM；只需该域名，不要扩大到所有域名。**日常签到/主动刷新不需要 MITM**：如果其他功能不需要，可在捕获后关闭 Surge 的全局 MITM 开关（这会影响其他模块）；若其他模块需要 MITM，请在 Surge 支持的配置/模块编辑方式中移除本模块的 hostname 追加行，或调整最终生效列表的域名排除，并检查最终生效配置，避免被其他模块重新添加；再次捕获前再恢复该域名。仅从主配置删同名域名不能保证抵消模块 `%APPEND%`。这些是独立的按需解密管理，不是第二个必须填写的模块参数。
+
+## 第一次使用 / 失效重捕获
+
+1. 确认旧模块已停用。将本模块 `capture_enabled` 设为 `true` 并保存；它阻止新启动的签到，但不会中断已在运行的实例。等待已有运行结束，不确定时至少4分钟；锁检查只是额外保护，不是原子事务。
+2. 确认 `xingchiapi.com` 的 MITM 生效，CA已信任，浏览器流量确实经过 Surge。
+3. 打开平时使用的星驰官方登录页，**手工正常登录并完成 Turnstile 和必要的2FA**。不保存密码、不绕过验证码。可用新的私密窗口触发正常登录，不要为了重捕获先撤销仍有效的会话。
+4. 收到“凭据已保存在本机”后，**关闭所有星驰页面/标签页及使用同一会话的其他客户端，不要点“退出登录”**，避免撤销刚捕获的 refresh token。
+5. 把同一参数 `capture_enabled` 改回 `false` 并保存，保持统一模块启用；按需关闭/收紧 MITM（见上）。运行模块声明的 `xingchi-checkin` 一次，确认“今日已签到”或“通过最终查询确认今日签到”，而非仅提交成功。
+6. 每天**设备时区09:00**尝试签到；API与防重日期使用 **Asia/Shanghai**。后台/网络限制可能导致错过，不保证必达。
 
 捕获模块只处理下列无查询参数、无尾斜杠的 POST 成功响应，不读取登录请求正文，也不修改响应：
 
@@ -66,11 +84,11 @@ https://xingchiapi.com/api/v1/auth/refresh
 
 ## 失效、存储与隐私
 
-出现 AUTH、RECAPTURE、CREDENTIAL，或刷新相关失败时：先停用运行模块、等待运行结束，再重复上述手工登录捕获流程。网页可能自动刷新token并与脚本争用同一个refresh token；关闭网页能降低但不能彻底消除其他会话/设备争用风险。
+出现 AUTH、RECAPTURE、CREDENTIAL，或刷新相关失败时：将 capture_enabled 设为 true、等待已启动运行结束，再重复上述手工登录捕获流程，完成后改回 false。网页可能自动刷新token并与脚本争用同一个refresh token；关闭网页能降低但不能彻底消除其他会话/设备争用风险。
 
 仅固定、脱敏消息进入脚本日志/通知；不输出token、响应正文、服务端错误原文、请求头或邮箱密码。**Surge自己的网络抓包记录、MITM解密记录及系统备份可能包含敏感数据，不受本脚本日志脱敏控制**。不要共享抓包/完整存储或开启无必要的详细抓包。凭据存于Surge本机持久存储；保护设备及备份。
 
-持久键：`xingchi.credentials.v1`、`xingchi.attempt.v1`、`xingchi.lock.v1`。停用模块不会自动删除凭据。若永久停用，应在停止所有脚本后通过Surge受支持的持久存储管理方式删除这三个键；或在其脚本编辑器中手工运行以下一次性清理代码（会丢失凭据及防重记录，**不是排错时用来重复签到的工具**）：
+与 v1.0.0 兼容，不迁移、不清除旧凭据及防重记录。持久键：`xingchi.credentials.v1`、`xingchi.attempt.v1`、`xingchi.lock.v1`。停用模块不会自动删除凭据。若永久停用，应在停止所有脚本后通过Surge受支持的持久存储管理方式删除这三个键；或在其脚本编辑器中手工运行以下一次性清理代码（会丢失凭据及防重记录，**不是排错时用来重复签到的工具**）：
 
 ```javascript
 ['xingchi.credentials.v1', 'xingchi.attempt.v1', 'xingchi.lock.v1']
@@ -80,6 +98,6 @@ $done();
 
 ## 测试与限制
 
-在项目目录运行 `node tests/test.js`。测试使用Node VM模拟Surge API、存储、时钟和HTTP回调，完全离线、不实际登录、不刷新真实token、不签到。覆盖捕获、2FA、畸形响应、写失败、轮换、401单次刷新、超时复核、防重、锁、严格布尔、脱敏与重定向拒绝。
+在项目目录运行 `node tests/test.js`。保留原有36项测试，增加10项开关安全测试，共46项（含多组非法参数子用例）。测试使用Node VM模拟Surge API、存储、时钟和HTTP回调，完全离线、不实际登录、不刷新真实token、不签到。覆盖捕获、2FA、畸形响应、写失败、轮换、401单次刷新、超时复核、防重、锁、严格布尔、脱敏与重定向拒绝。
 
 没有在真实Surge JavaScript引擎或真实账号上端到端验证；模块语法/API依据官方文档核对，不等于设备实测。网站接口、字段、验证码策略均可能改变。iOS后台/系统限制、网络故障、设备关机、Surge关闭会导致定时任务错过，`wake-system`不是必达保证；脚本不补发过去日期签到。
