@@ -65,6 +65,13 @@
     return d;
   }
   try {
+    // Fail closed before storage, locking or HTTP. Module passes a literal string.
+    if (typeof $argument !== 'string' || $argument !== 'false') {
+      note(typeof $argument === 'string' && $argument === 'true'
+        ? '捕获开关已开启，本次不签到也不刷新。完成捕获后请手动将 capture_enabled 改为 false。'
+        : '捕获开关参数缺失或无效，已安全停止；请在模块参数中设置 capture_enabled 为 false 或 true。');
+      return;
+    }
     const raw = read(LOCK);
     if (raw) { const l = parse(raw); if (!l || typeof l.until !== 'number') fail('LOCK'); if (l.until > Date.now()) fail('LOCK'); }
     save(LOCK, {owner, until: Date.now() + 240000}); held = true;

@@ -1,5 +1,7 @@
 /* Xingchi capture: never log response bodies or credentials. */
 (function () {
+  // Check first: no request/response access, storage, notification or log when off.
+  if (typeof $argument !== 'string' || $argument !== 'true') { $done({}); return; }
   const KEY = 'xingchi.credentials.v1', LOCK = 'xingchi.lock.v1';
   function note(s) { console.log('[星驰捕获] ' + s); $notification.post('星驰凭据捕获', '', s); }
   function token(s) { return typeof s === 'string' && s.length > 0 && s.length <= 32768 && !/\s/.test(s); }
@@ -17,7 +19,7 @@
     if ($persistentStore.write(value, KEY) !== true || $persistentStore.read(KEY) !== value) {
       note('凭据保存失败，请勿运行签到；检查存储后重新捕获。'); return;
     }
-    note('凭据已保存在本机。请关闭星驰网页并禁用捕获模块，再运行签到。');
+    note('凭据已保存在本机。请关闭星驰网页（不要点退出登录），并手动将模块参数 capture_enabled 改为 false，再运行签到。脚本不会自动修改模块参数。');
   } catch (_) { note('捕获失败（响应或存储异常），未确认保存；请重新捕获。'); }
   finally { $done({}); }
 })();
