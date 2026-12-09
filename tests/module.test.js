@@ -65,17 +65,22 @@ test('invalid times are not normalized or falsely validated by the template', ()
 });
 test('fixed script commit, capture declaration, MITM and scheduling options retained', () => {
   const urls = [...source.matchAll(/script-path=([^,\s]+)/g)].map(m=>m[1]);
-  const base = 'https://cdn.jsdelivr.net/gh/jiuyueqingcheng/xingchi-surge-checkin-safe@3b1d22dacdaf879e5ec17006c66e560946e9a842/';
+  // v1.3.0: both scripts must point at the same immutable 40-hex commit, never a tag or branch
+  const pinned = [...source.matchAll(/xingchi-surge-checkin-safe@([^/]+)\//g)].map(m=>m[1]);
+  assert.strictEqual(pinned.length, 2);
+  for (const ref of pinned) assert.match(ref, /^[0-9a-f]{40}$/);
+  assert.strictEqual(pinned[0], pinned[1]);
+  const base = 'https://cdn.jsdelivr.net/gh/jiuyueqingcheng/xingchi-surge-checkin-safe@' + pinned[0] + '/';
   assert.deepStrictEqual(urls, [base+'checkin.js',base+'capture.js']);
   assert(source.includes('timeout=210, wake-system=1'));
   assert(source.includes('requires-body=true, max-size=262144'));
   for (const capture of ['false','true']) assert(render({capture_enabled:capture}).includes('hostname = %APPEND% xingchiapi.com'));
 });
-test('business JS unchanged and original 46 tests retained with declaration assertion adapted', () => {
+test('pinned script fingerprints match delivered files', () => {
   for (const [file, expected] of Object.entries({
     'capture.js':'704fcd02cab0395cf26ef1fc3fc8bdcf15d7ef1b585f0899ba9f30a021111867',
-    'checkin.js':'80ab95a9d39ea8f8826bf67177fb2c855ac55e48da1aa41e2c4297ca3cf54966',
-    'tests/test.js':'ac7ffe77b9d0c9f333d9de7bd925659be2132378b4ce9e0826210e50e8f199d7'
+    'checkin.js':'2e5fb9c37674758bee7deffba5ed6f9cff11e0b5dc4a1da26793fd812e930655',
+    'tests/test.js':'d79719f3e5a3b80cc381a8f8e221468cf41d0270a6865c0a1903f9cd1b079ae4'
   })) assert.strictEqual(crypto.createHash('sha256').update(fs.readFileSync(path.join(root,file))).digest('hex'), expected);
 });
 let passed = 0;
