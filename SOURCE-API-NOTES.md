@@ -69,6 +69,34 @@
 - 两个脚本继续仅传 `argument="{{{capture_enabled}}}"`，固定原脚本提交 `3b1d22dacdaf879e5ec17006c66e560946e9a842`；业务JS、历史模块逐字不改；保留原46项测试，仅适配一处模块声明断言为三参数形式。capture=true暂停签到/刷新，false不读取捕获响应；MITM hostname仍固定存在。
 - 新增12项离线模板/cron测试，含1440种合法每日时间与两种capture值的组合；测试辅助范围判断不是产品校验器，也不是Surge解析器。不安装模块、不更改用户Surge、不进行真实签到。
 
+## v1.3.0 可选统计接口：来源、边界与验证状态
+
+### 来源证据
+
+- 站点前端入口 `index.html` 加载 `assets/index-BfEp4nu_.js`；`DashboardView-Ct8rQG6s.js` 通过 `import{u as at}from"./usage-D6qyL7vY.js"` 引入 usage 服务模块，并调用 `at.getDashboardStats()`。
+- 同一 `DashboardView-Ct8rQG6s.js` 中的仪表盘组件明确使用 `stats.total_actual_cost`、`stats.today_actual_cost`、`stats.by_platform[].total_actual_cost / total_requests`，说明仪表盘统计数据确实包含“实际消耗”和“请求数”字段。本地研究目录 `/var/minis/workspace/xingchi-research` 已保存该文件。
+- 端点路径 `GET /usage/dashboard/stats` 与字段 `balance` / `total_actual_cost` / `total_requests` 来自 `usage-D6qyL7vY.js` 的 `getDashboardStats`。
+- **验证状态（如实记录）**：本次发布环境尝试以正常验证 TLS 的 curl 重新下载 `https://xingchiapi.com/assets/usage-D6qyL7vY.js`，返回 `SSL certificate problem: self-signed certificate in certificate chain`（exit 60），未使用跳过证书校验的方式重试，也未使用真实账号请求该接口。该文件不在本地研究快照中，因此**端点路径与三个字段名未能被本环境独立复核**；实现遵循“只读取已知字段、任何异常均降级为未获取”的原则，把不确定性限制在展示层。
+
+### 为什么统计不影响签到结果
+
+- 统计查询被封装为一个永不抛出的函数：内部自行捕获 HTTP 错误、非 200、解析错误与刷新失败，任何分支都只返回 `{balance:null, totalCost:null, requests:null}`。
+- 统计查询不写任何持久键，不改变 `attempt` 防重记录，不消耗“每轮最多一次签到 POST”的额度。
+- 统计查询的 401 与状态 GET 的 401 共用同一个“每轮最多一次刷新”的额度（`refreshed` / `refreshing` 标记），因此不会因统计请求额外触发第二次刷新，也不会在刷新失败后继续发起请求。
+- 只有 `typeof v === 'number' && Number.isFinite(v)` 才作为有效数值；字符串数字、null、缺失、NaN、Infinity 全部显示“未获取”，不补 0、不估算、不虚构余额或消耗。
+- 通知中的“今日奖励”只来自签到 POST 响应里的 `data.amount`（有限且 ≥0 的数字），或最终 GET 的 `claimed_today === true` 状态文字；**不把首次 GET 的 `amount`（可领取额）当作到账金额**。
+
+### 账号脱敏规则
+
+- 只读取本机已保存凭据中的 `user` 对象，不额外请求账号资料接口。
+- 邮箱按 `前两位 + *** + @前最后两位 + @域名` 形式显示（如 `ka***26@example.com`）；本地部分不足时退化为 `***@域名` 形式。
+- 用户名/昵称按 `前两位 + ***` 显示；均无有效字段时显示“当前账号”。
+- 完整邮箱、完整用户名、token、响应正文、服务端错误原文都不进入通知与日志；测试 `tests/notify.test.js` 明确断言完整邮箱不出现。
+
+### 请求预算变化
+
+v1.2.0 最坏 5 个 HTTP 请求；v1.3.0 因可选统计 GET 变为最坏 6 个（仍每个 30 秒超时，脚本总超时 210 秒、锁 240 秒不变）。统计 GET 在签到前读取一次并复用于所有通知分支，不会在多个分支重复请求。
+
 ## 验证方式
 
-`node --check capture.js`、`node --check checkin.js`、`node tests/test.js`。Node v22.23.4。离线mock测试见TEST-RESULTS.txt。测试没有真实网络请求；HTTP重定向测试验证脚本配置和30x处理，不模拟真实Surge网络栈自动跳转行为。
+`node --check capture.js`、`node --check checkin.js`、`node tests/test.js`、`node tests/notify.test.js`、`node tests/stats.test.js`、`node tests/module.test.js`。Node v22.23.4，v1.3.0 实际复跑结果为 46/46 + 15/15 + 7/7 + 12/12 = 80/80。离线mock测试见TEST-RESULTS.txt。测试没有真实网络请求；HTTP重定向测试验证脚本配置和30x处理，不模拟真实Surge网络栈自动跳转行为。

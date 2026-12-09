@@ -4,8 +4,8 @@
 #!arguments-desc=checkin_hour=24小时制整数0-23；checkin_minute=整数0-59；默认设备本地时区09:00，修改后保存生效。仅填数字，不填cron表达式；无运行时范围校验，无效值可能不调度。capture_enabled 只接受 false/true；false=不读取/处理捕获响应，仅签到，默认值。true=暂停签到和刷新并允许捕获；完成后务必手动改回 false。此开关不条件控制 MITM。
 
 [Script]
-xingchi-checkin = type=cron, cronexp="{{{checkin_minute}}} {{{checkin_hour}}} * * *", script-path=https://cdn.jsdelivr.net/gh/jiuyueqingcheng/xingchi-surge-checkin-safe@3b1d22dacdaf879e5ec17006c66e560946e9a842/checkin.js, argument="{{{capture_enabled}}}", timeout=210, wake-system=1
-xingchi-capture = type=http-response, pattern=^https://xingchiapi\.com/api/v1/auth/(login|login/2fa|refresh)$, requires-body=true, max-size=262144, script-path=https://cdn.jsdelivr.net/gh/jiuyueqingcheng/xingchi-surge-checkin-safe@3b1d22dacdaf879e5ec17006c66e560946e9a842/capture.js, argument="{{{capture_enabled}}}", timeout=10
+xingchi-checkin = type=cron, cronexp="{{{checkin_minute}}} {{{checkin_hour}}} * * *", script-path=https://cdn.jsdelivr.net/gh/jiuyueqingcheng/xingchi-surge-checkin-safe@e61d184303b703524cf51b65e6eeb787ad328956/checkin.js, argument="{{{capture_enabled}}}", timeout=210, wake-system=1
+xingchi-capture = type=http-response, pattern=^https://xingchiapi\.com/api/v1/auth/(login|login/2fa|refresh)$, requires-body=true, max-size=262144, script-path=https://cdn.jsdelivr.net/gh/jiuyueqingcheng/xingchi-surge-checkin-safe@e61d184303b703524cf51b65e6eeb787ad328956/capture.js, argument="{{{capture_enabled}}}", timeout=10
 
 [MITM]
 # 未采用无官方验证的布尔条件 MITM 模板；此域名始终在模块中。开关=false时捕获脚本严格不读响应。

@@ -1,4 +1,47 @@
-# 星驰签到 · Surge 统一模块（v1.2.0）
+# 星驰签到 · Surge 统一模块（v1.3.0）
+
+## v1.3.0 新内容：完整签到通知（含可选账户统计）
+
+v1.3.0 只改了签到脚本的**通知内容**，签到判定逻辑、防重、锁、刷新策略与 v1.2.0 完全一致。签到成功/已签到/未确认等任何结果，都以**最终 GET 的 `claimed_today`** 为准，**不受统计接口影响**。
+
+通知为多行文本，字段固定为：
+
+| 通知字段 | 来源 | 缺失时显示 |
+| --- | --- | --- |
+| 账号 | 本机已捕获凭据中的 `user`（邮箱或用户名）**脱敏**后显示，如 `ka***26@example.com`；无可用字段时显示“当前账号” | `当前账号` |
+| 今日奖励 | 签到 POST 响应中可信的 `data.amount`（数字、有限、≥0）；已签到场景显示“今日已签到（此前完成）” | `已确认（金额未返回）` / `未确认` |
+| 当前余额 | 可选统计接口的 `balance` | `未获取` |
+| 累计消耗 | 可选统计接口的 `total_actual_cost` | `未获取` |
+| 累计调用 | 可选统计接口的 `total_requests` | `未获取` |
+| 签到日期 | 脚本按 **Asia/Shanghai** 计算的当天日期 `YYYY-MM-DD` | 总是有值 |
+| 备注 | 累计签到次数/累计领取、防重说明等附加信息 | 无则不显示 |
+
+金额显示为两位小数并带 `$` 前缀，**单位以站点为准**，本模块不做汇率或币种推断。
+
+### 可选统计接口：只用于展示，不影响签到结果
+
+- 请求：`GET https://xingchiapi.com/api/v1/usage/dashboard/stats`，Bearer 认证，与签到使用同一套 `auto-redirect:false`、`auto-cookie:false`、`insecure:false`、30 秒超时设置。
+- 只读取 `balance`、`total_actual_cost`、`total_requests` 三个数值字段；**不是数字（字符串、null、缺失）一律视为未获取**，不转换、不补 0、不估算。
+- **该请求完全可选且尽力而为**：超时、网络错误、30x、5xx、畸形 JSON、401 后刷新失败，任何一种情况都只让统计字段显示“未获取”，**绝不改变签到结果、绝不阻止签到 POST、绝不导致脚本失败退出**。
+- 统计接口的 401 最多触发一次刷新（与状态 GET 共用同一“每轮最多一次刷新”的额度）；若本轮已刷新过或正在刷新，则不再刷新，直接显示“未获取”。
+- 统计响应正文、服务端错误原文、token、完整账号都不会进入通知或日志。
+- 统计请求在签到前读取一次，用于所有分支（已签到 / 未启用 / 防重 / 正常签到 / 未确认）的通知展示；这会使正常链路最多多 1 个 HTTP 请求（最坏 6 个 × 30 秒，仍受 210 秒总超时约束）。
+
+**本模块不会虚构余额、累计消耗或累计调用次数。** 若统计接口路径、字段名在站点更新后发生变化，或账号无权限访问，通知中这三项只会显示“未获取”，签到本身照常工作。站点前端资源 `usage-D6qyL7vY.js` 的 `getDashboardStats` 是路径与字段的参考来源，但本次发布环境未能独立重新下载核对该文件，因此统计接口属于**未实机验证**部分。
+
+## 安装与升级到 v1.3.0
+
+1. 先停用所有旧星驰模块并等待正在运行的脚本结束（不确定时至少 4 分钟），避免多个副本竞争同一 refresh token。
+2. 安装或更新 `Xingchi.sgmodule`（tag 或固定提交 SHA 链接均可）。
+3. 参数与 v1.2.0 相同：`capture_enabled` / `checkin_hour` / `checkin_minute`，默认 `false, 9, 0`。**升级不需要重新捕获凭据**，持久键 `xingchi.credentials.v1`、`xingchi.attempt.v1`、`xingchi.lock.v1` 与 v1.0.0–v1.2.0 兼容，不会被迁移或清除。
+4. 手动运行一次 `xingchi-checkin` 检查通知内容；统计三项显示“未获取”是正常的降级表现，不影响签到。
+
+### 本版本的限制（务必阅读）
+
+- **未在真实 Surge 环境实机验证**：本版本由离线 Node 测试与官方文档核对得出，没有在 iPhone/iPad/Mac 的 Surge 上安装、解析或运行过，也没有用真实账号登录或签到。
+- 统计接口的可用性、字段名与权限未用真实账号验证；站点前端更新可能导致三项恒为“未获取”。
+- 通知内容取决于站点返回的 `user` 字段结构；若站点不返回邮箱/用户名，只会显示“当前账号”。
+- 通知不是送达保证；系统通知权限关闭、专注模式或 Surge 未运行时不会看到通知。
 
 ## 安全边界
 
@@ -11,7 +54,7 @@
 - `Xingchi.sgmodule`：唯一推荐安装入口，内含每日签到和临时捕获两个脚本声明。
 - `capture.js` / `checkin.js`：保持分离、均在本机执行；模块固定引用不可变提交 SHA。
 - `xingchi-capture.sgmodule` / `xingchi-run.sgmodule`：保留 v1.0.0 历史文件（已弃用），仍固定旧脚本；**不要与新版同时启用**。
-- `tests/test.js`、`tests/module.test.js`、`TEST-RESULTS.txt`：离线测试及结果。`SOURCE-API-NOTES.md`：官方依据及边界。
+- `tests/test.js`、`tests/notify.test.js`、`tests/stats.test.js`、`tests/module.test.js`、`TEST-RESULTS.txt`：离线测试及结果。`SOURCE-API-NOTES.md`：官方依据及边界。
 
 ## Surge 要求与单模块安装
 
@@ -23,13 +66,15 @@
 
 发布标签下载（最终发布报告另附更严格的固定最终提交 SHA 安装链接）：
 
-https://cdn.jsdelivr.net/gh/jiuyueqingcheng/xingchi-surge-checkin-safe@v1.2.0/Xingchi.sgmodule
+https://cdn.jsdelivr.net/gh/jiuyueqingcheng/xingchi-surge-checkin-safe@v1.3.0/Xingchi.sgmodule
 
-[安装统一模块](surge:///install-module?url=https%3A%2F%2Fcdn.jsdelivr.net%2Fgh%2Fjiuyueqingcheng%2Fxingchi-surge-checkin-safe%40v1.2.0%2FXingchi.sgmodule)
+[安装统一模块](surge:///install-module?url=https%3A%2F%2Fcdn.jsdelivr.net%2Fgh%2Fjiuyueqingcheng%2Fxingchi-surge-checkin-safe%40v1.3.0%2FXingchi.sgmodule)
+
+更严格的做法是使用固定提交 SHA 的安装链接（见本版本发布说明），tag 在极端情况下理论上可被移动，提交 SHA 不可变。
 
 如 GitHub 网页无法打开自定义 scheme，请将 HTTPS 地址复制到 Surge 模块管理的 URL 安装入口。语法依据 [官方 URL Scheme](https://manual.nssurge.com/tools/url-scheme.html)，未实际点击安装。
 
-模块通过 HTTPS 下载固定提交 `3b1d22dacdaf879e5ec17006c66e560946e9a842` 的脚本，无需放置本地 JS。GitHub/CDN仅处理普通脚本下载，账号 API 请求仍仅发往 `xingchiapi.com`，凭据不上传托管服务。
+模块通过 HTTPS 下载固定提交的脚本（v1.3.0 的 `checkin.js` 固定提交见发布说明），无需放置本地 JS。GitHub/CDN仅处理普通脚本下载，账号 API 请求仍仅发往 `xingchiapi.com`，凭据不上传托管服务。
 
 ## 自定义每日签到时间（v1.2.0）
 
@@ -121,8 +166,22 @@ $done();
 
 ## 测试与限制
 
-在项目目录运行 `node tests/test.js` 和 `node tests/module.test.js`。保留 v1.1.0 全部46项业务/开关测试，仅将其中模块声明断言适配为三参数声明，其余不改；另增12项模块模板/cron测试，共 **58项**。新增覆盖默认09:00、00:00、23:59、18:30、只改小时/分钟、全部1440种合法每日时间与capture开关独立性、非法输入不自动修正、脚本固定提交和原文件指纹。模板替换与五字段检查由离线测试模型实现，并非Surge实际解析器；测试辅助范围检查不安装到模块，不代表用户输入受到强制验证。
+在项目目录运行：
 
-原46项（含多组非法参数子用例）使用Node VM模拟Surge API、存储、时钟和HTTP回调，完全离线、不实际登录、不刷新真实token、不签到。覆盖捕获、2FA、畸形响应、写失败、轮换、401单次刷新、超时复核、防重、锁、严格布尔、脱敏与重定向拒绝。
+```sh
+node --check checkin.js && node --check capture.js
+node tests/test.js && node tests/notify.test.js && node tests/stats.test.js && node tests/module.test.js
+```
 
-没有在真实Surge JavaScript引擎或真实账号上端到端验证；模块语法/API依据官方文档核对，不等于设备实测。网站接口、字段、验证码策略均可能改变。iOS后台/系统限制、网络故障、设备关机、Surge关闭会导致定时任务错过，`wake-system`不是必达保证；脚本不补发过去日期签到。
+v1.3.0 共 **80 项**离线测试，全部通过（Node v22.23.4，2025-12-09 实际复跑）：
+
+| 文件 | 数量 | 覆盖内容 |
+| --- | --- | --- |
+| `tests/test.js` | 46/46 | v1.0.0/v1.1.0 业务与开关测试全量保留；v1.3.0 只把断言从“总请求数”改为“签到 GET/POST 请求数”，因为新增了 1 个可选统计 GET |
+| `tests/notify.test.js` | 15/15 | 通知字段完整性、账号脱敏（邮箱/用户名）、金额缺失不伪造、统计字段缺失显示“未获取”、统计错误原文与额外字段不进入通知、多行格式 |
+| `tests/stats.test.js` | 7/7 | 统计超时/重定向/畸形响应/连续 401 均不影响签到，凭据不被改写，Bearer 只发往预期 URL |
+| `tests/module.test.js` | 12/12 | 模块三参数、五字段 cron、1440 种每日时间、capture 开关独立性、固定脚本提交与文件指纹 |
+
+模板替换与五字段检查由离线测试模型实现，并非 Surge 实际解析器；测试辅助范围检查不安装到模块，不代表用户输入受到强制验证。所有测试使用 Node VM 模拟 Surge API、存储、时钟和 HTTP 回调，完全离线，**不实际登录、不刷新真实 token、不签到、不安装模块**。
+
+**未在真实 Surge JavaScript 引擎或真实账号上做端到端验证**；模块语法/API 依据官方文档核对，不等于设备实测。统计接口（`/api/v1/usage/dashboard/stats`）及其三个字段未用真实账号验证。网站接口、字段、验证码策略均可能改变。iOS 后台/系统限制、网络故障、设备关机、Surge 关闭会导致定时任务错过，`wake-system` 不是必达保证；脚本不补发过去日期签到。
