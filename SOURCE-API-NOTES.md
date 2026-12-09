@@ -8,7 +8,7 @@
    - `[Script] name = type=..., script-path=...`。
    - 相对路径 resolved against the profile directory；也支持绝对路径或HTTP(S) URL。
    - `timeout` 为秒；`requires-body=true` 才读取响应体；`max-size` 超限时响应透传并跳过脚本。
-   - cron 支持标准5字段；本模块使用 `cronexp="0 9 * * *"`。
+   - cron 支持标准5字段；v1.2.0 使用 `cronexp="{{{checkin_minute}}} {{{checkin_hour}}} * * *"`，默认展开为 `0 9 * * *`。
 2. https://manual.nssurge.com/scripting/api.html
    - `$httpClient.get/post(options, callback)`，回调 `(error, response, data)`，`response.status`。
    - `timeout:30` 单位秒；`auto-redirect`、`auto-cookie` 默认开启，因此明确关闭；`insecure:false` 保持证书验证。
@@ -56,6 +56,18 @@
 - 捕获只有字符串 `true` 才进入其余代码；关闭、缺失、非法值在请求/响应/存储/通知/日志访问前 `$done({})`。签到只有字符串 `false` 才进入业务，缺失和非法值也停止，避免未替换参数默认放行。
 - 开关不改变 `requires-body=true`、MITM或已有运行实例；Surge仍可能解密并缓冲响应。README明确日常运行无需MITM、如何按需管理及等待已有实例结束。无原子互斥/绝对无解密承诺。
 - 参数表官方标题标注 Mac 5.5.0+，未列 iOS 最低版本；推荐最新稳定版，不虚构 iOS 支持起点。全部是文档核对和Node模拟，未做Surge实机解析/安装。
+
+## v1.2.0 自定义签到时间：官方语法依据
+
+再次以 curl 正常验证 TLS 获取以下官方页面（未使用跳过证书验证）：
+
+- https://manual.nssurge.com/profile/module.html ，Parameter Tables 原文："Separate multiple parameters with commas. Use a colon after a parameter name to provide its default value"。官方示例 `#!arguments=hostname:example.com,enable_mitm:true`，因此本模块准确采用英文逗号分隔：`#!arguments=capture_enabled:false,checkin_hour:9,checkin_minute:0`，不是空格、分号或 query-string。
+- 同节原文："Surge replaces every declared placeholder with the configured value, or its default value when the user has not provided one, before applying the module." 替换发生在应用模块之前、覆盖所有已声明占位符；参数名大小写敏感，值保存在模块实例。由此可在 cronexp 文本中使用 `{{{checkin_minute}}}` 和 `{{{checkin_hour}}}`；不是声称官方提供了专门的cron模板示例。
+- https://manual.nssurge.com/scripting/cron.html ，Parameters / cronexp 明确五字段顺序为 minute, hour, day of month, month, day of week，并要求含空格的值使用双引号；六字段则在最前加秒，本模块不使用。https://manual.nssurge.com/scripting/overview.html 同样给出 `cronexp="0 8 * * *"`。
+- 采用 `cronexp="{{{checkin_minute}}} {{{checkin_hour}}} * * *"`，默认设备本地时间09:00。不添加任意cron参数或时区参数；API查询/防重仍为Asia/Shanghai。此处文档核对不构成对设备本地时区、夏令时或唤醒行为的实机测试。
+- hour仅支持24小时制0–23整数，minute仅支持0–59整数；修改参数保存/应用生效。模块文本替换没有自定义运行时校验，非法输入可能不调度/配置无效/非预期调度，无自动回退。范围限制通过README和参数表说明告知，不虚构强制校验。
+- 两个脚本继续仅传 `argument="{{{capture_enabled}}}"`，固定原脚本提交 `3b1d22dacdaf879e5ec17006c66e560946e9a842`；业务JS、历史模块逐字不改；保留原46项测试，仅适配一处模块声明断言为三参数形式。capture=true暂停签到/刷新，false不读取捕获响应；MITM hostname仍固定存在。
+- 新增12项离线模板/cron测试，含1440种合法每日时间与两种capture值的组合；测试辅助范围判断不是产品校验器，也不是Surge解析器。不安装模块、不更改用户Surge、不进行真实签到。
 
 ## 验证方式
 

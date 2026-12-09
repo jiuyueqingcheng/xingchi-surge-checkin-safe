@@ -1,4 +1,4 @@
-# 星驰签到 · Surge 统一模块（v1.1.0）
+# 星驰签到 · Surge 统一模块（v1.2.0）
 
 ## 安全边界
 
@@ -11,25 +11,48 @@
 - `Xingchi.sgmodule`：唯一推荐安装入口，内含每日签到和临时捕获两个脚本声明。
 - `capture.js` / `checkin.js`：保持分离、均在本机执行；模块固定引用不可变提交 SHA。
 - `xingchi-capture.sgmodule` / `xingchi-run.sgmodule`：保留 v1.0.0 历史文件（已弃用），仍固定旧脚本；**不要与新版同时启用**。
-- `tests/test.js`、`TEST-RESULTS.txt`：离线测试及结果。`SOURCE-API-NOTES.md`：官方依据及边界。
+- `tests/test.js`、`tests/module.test.js`、`TEST-RESULTS.txt`：离线测试及结果。`SOURCE-API-NOTES.md`：官方依据及边界。
 
 ## Surge 要求与单模块安装
 
-使用支持模块参数表的最新稳定版 Surge。HTTP 安全选项要求 iOS 5.9.0+ / Mac 5.5.0+；官方参数表章节标注 Mac 5.5.0+，没有给出 iOS 参数表最低版本，本项目不猜测。若看不到参数表或占位符未展开，不要继续捕获；升级 Surge。参数异常时脚本安全停止，不以字符串真值猜测。`wake-system=1` 是 iOS 唤醒选项。
+使用支持模块参数表的最新稳定版 Surge。HTTP 安全选项要求 iOS 5.9.0+ / Mac 5.5.0+；官方参数表章节标注 Mac 5.5.0+，没有给出 iOS 参数表最低版本，本项目不猜测。若看不到参数表或占位符未展开，不要继续捕获；升级 Surge。`capture_enabled` 参数异常时脚本安全停止，不以字符串真值猜测；时间参数没有运行时范围校验。`wake-system=1` 是 iOS 唤醒选项。
 
-1. **先停用旧的两个星驰模块**，包括本地版、v1.0.0及其他仓库版本，并等待正在运行的脚本结束（不确定时至少4分钟）。不要安装多个副本。
+1. **先停用所有旧星驰模块**，包括旧统一模块 v1.1.0、旧的两个分离模块、本地版、v1.0.0及其他仓库版本，并等待正在运行的脚本结束（不确定时至少4分钟）。不要安装多个副本。
 2. 只安装 `Xingchi.sgmodule`，不要当作完整代理配置导入。
 3. 默认 `capture_enabled=false`。同设备 v1.0.0 已有有效凭据可直接沿用，无需为升级强制重新登录；更早的非兼容版本按首次捕获流程处理。
 
 发布标签下载（最终发布报告另附更严格的固定最终提交 SHA 安装链接）：
 
-https://cdn.jsdelivr.net/gh/jiuyueqingcheng/xingchi-surge-checkin-safe@v1.1.0/Xingchi.sgmodule
+https://cdn.jsdelivr.net/gh/jiuyueqingcheng/xingchi-surge-checkin-safe@v1.2.0/Xingchi.sgmodule
 
-[安装统一模块](surge:///install-module?url=https%3A%2F%2Fcdn.jsdelivr.net%2Fgh%2Fjiuyueqingcheng%2Fxingchi-surge-checkin-safe%40v1.1.0%2FXingchi.sgmodule)
+[安装统一模块](surge:///install-module?url=https%3A%2F%2Fcdn.jsdelivr.net%2Fgh%2Fjiuyueqingcheng%2Fxingchi-surge-checkin-safe%40v1.2.0%2FXingchi.sgmodule)
 
 如 GitHub 网页无法打开自定义 scheme，请将 HTTPS 地址复制到 Surge 模块管理的 URL 安装入口。语法依据 [官方 URL Scheme](https://manual.nssurge.com/tools/url-scheme.html)，未实际点击安装。
 
 模块通过 HTTPS 下载固定提交 `3b1d22dacdaf879e5ec17006c66e560946e9a842` 的脚本，无需放置本地 JS。GitHub/CDN仅处理普通脚本下载，账号 API 请求仍仅发往 `xingchiapi.com`，凭据不上传托管服务。
+
+## 自定义每日签到时间（v1.2.0）
+
+在 **Surge → 模块 → 本模块 → 参数编辑** 中分别修改以下值，**保存/应用后生效**；无需修改 JS 或重新捕获凭据。
+
+| 参数 | 默认值 | 输入要求 |
+| --- | --- | --- |
+| `checkin_hour` | `9` | 24小时制整数 `0`–`23` |
+| `checkin_minute` | `0` | 整数 `0`–`59` |
+| `capture_enabled` | `false` | 小写 `false` / `true`，行为见下文 |
+
+默认每天 **设备本地时区 09:00**；例如 `hour=0, minute=0` 为00:00，`hour=23, minute=59` 为23:59，`hour=18, minute=30` 为18:30（在对应参数框仅填写数字，不填写 `hour=` 等前缀）。设备时区变化后请核对 Surge 的下一次执行时间；API查询与本地防重仍使用 **Asia/Shanghai**，不会跟随此参数改变。
+
+仅填写范围内的十进制整数，建议不补前导零；不要输入冒号时间、引号、空格、负数、小数、通配符或任意 cron 表达式。本模块是官方文本模板替换，**没有参数运行时范围校验，也不保证 Surge 参数界面会拦截无效值**；无效值可能导致配置无效、不调度或非预期调度，不会自动回退到09:00。保存后请检查生效配置中的 cron 和下一次执行时间。时间参数不传给 JS；`capture_enabled=true` 时仍会暂停签到和刷新，即使到达设定时间。
+
+官方多参数使用**英文逗号**分隔，冒号指定默认值：
+
+```ini
+#!arguments=capture_enabled:false,checkin_hour:9,checkin_minute:0
+cronexp="{{{checkin_minute}}} {{{checkin_hour}}} * * *"
+```
+
+这只是声明片段，不是可独立安装的模块。依据：[官方 Parameter Tables](https://manual.nssurge.com/profile/module.html#parameter-tables-mac-550) 规定应用模块前替换所有已声明占位符；[官方 cron](https://manual.nssurge.com/scripting/cron.html) 规定带引号的五字段格式为分、时、日、月、星期。组合使用该规则生成 cron，并非另有专用 cron 模板语法，也未声称完成 Surge 实机解析测试。
 
 ## 捕获开关：仅修改一个参数
 
@@ -58,7 +81,7 @@ https://cdn.jsdelivr.net/gh/jiuyueqingcheng/xingchi-surge-checkin-safe@v1.1.0/Xi
 3. 打开平时使用的星驰官方登录页，**手工正常登录并完成 Turnstile 和必要的2FA**。不保存密码、不绕过验证码。可用新的私密窗口触发正常登录，不要为了重捕获先撤销仍有效的会话。
 4. 收到“凭据已保存在本机”后，**关闭所有星驰页面/标签页及使用同一会话的其他客户端，不要点“退出登录”**，避免撤销刚捕获的 refresh token。
 5. 把同一参数 `capture_enabled` 改回 `false` 并保存，保持统一模块启用；按需关闭/收紧 MITM（见上）。运行模块声明的 `xingchi-checkin` 一次，确认“今日已签到”或“通过最终查询确认今日签到”，而非仅提交成功。
-6. 每天**设备时区09:00**尝试签到；API与防重日期使用 **Asia/Shanghai**。后台/网络限制可能导致错过，不保证必达。
+6. 每天按设置的**设备本地时区时间（默认09:00）**尝试签到；API与防重日期使用 **Asia/Shanghai**。后台/网络限制可能导致错过，不保证必达。
 
 捕获模块只处理下列无查询参数、无尾斜杠的 POST 成功响应，不读取登录请求正文，也不修改响应：
 
@@ -98,6 +121,8 @@ $done();
 
 ## 测试与限制
 
-在项目目录运行 `node tests/test.js`。保留原有36项测试，增加10项开关安全测试，共46项（含多组非法参数子用例）。测试使用Node VM模拟Surge API、存储、时钟和HTTP回调，完全离线、不实际登录、不刷新真实token、不签到。覆盖捕获、2FA、畸形响应、写失败、轮换、401单次刷新、超时复核、防重、锁、严格布尔、脱敏与重定向拒绝。
+在项目目录运行 `node tests/test.js` 和 `node tests/module.test.js`。保留 v1.1.0 全部46项业务/开关测试，仅将其中模块声明断言适配为三参数声明，其余不改；另增12项模块模板/cron测试，共 **58项**。新增覆盖默认09:00、00:00、23:59、18:30、只改小时/分钟、全部1440种合法每日时间与capture开关独立性、非法输入不自动修正、脚本固定提交和原文件指纹。模板替换与五字段检查由离线测试模型实现，并非Surge实际解析器；测试辅助范围检查不安装到模块，不代表用户输入受到强制验证。
+
+原46项（含多组非法参数子用例）使用Node VM模拟Surge API、存储、时钟和HTTP回调，完全离线、不实际登录、不刷新真实token、不签到。覆盖捕获、2FA、畸形响应、写失败、轮换、401单次刷新、超时复核、防重、锁、严格布尔、脱敏与重定向拒绝。
 
 没有在真实Surge JavaScript引擎或真实账号上端到端验证；模块语法/API依据官方文档核对，不等于设备实测。网站接口、字段、验证码策略均可能改变。iOS后台/系统限制、网络故障、设备关机、Surge关闭会导致定时任务错过，`wake-system`不是必达保证；脚本不补发过去日期签到。

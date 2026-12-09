@@ -45,3 +45,18 @@ PASS 签到非法参数安全停止并脱敏
 PASS 捕获开关改回false恢复签到兼容旧存储
 PASS 统一模块单参数默认false并传递两个脚本
 46/46 tests passed (offline Node VM; no live login/checkin)
+PASS module: three comma-separated parameters with colon defaults
+PASS module: five-field quoted cron template and two independent capture arguments
+PASS module: default 09:00
+PASS module: midnight 00:00
+PASS module: last minute 23:59
+PASS module: custom 18:30
+PASS module: hour-only override 07:00
+PASS module: minute-only override 09:05
+PASS module: capture true/false remains independent for all 1440 daily times
+PASS module: invalid times are not normalized or falsely validated by the template
+PASS module: fixed script commit, capture declaration, MITM and scheduling options retained
+PASS module: business JS unchanged and original 46 tests retained with declaration assertion adapted
+12/12 module tests passed (offline template/cron model; not live Surge)
+
+Total: 58/58 offline tests passed. No live Surge installation/login/checkin.
