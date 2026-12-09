@@ -1,0 +1,5 @@
+#!name=星驰签到（运行）
+#!desc=每天设备时间09:00签到；先手工登录捕获凭据。本模块不需MITM。
+
+[Script]
+xingchi-checkin = type=cron, cronexp="0 9 * * *", script-path=https://cdn.jsdelivr.net/gh/jiuyueqingcheng/xingchi-surge-checkin-safe@cd1383696d6186dd76603f085529d8161fc32078/checkin.js, timeout=210, wake-system=1

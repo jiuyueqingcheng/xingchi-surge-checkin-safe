@@ -1,0 +1,8 @@
+#!name=星驰签到（临时捕获）
+#!desc=仅手工登录时临时启用；捕获成功后关闭网页并禁用本模块。请勿与签到同时运行。
+
+[Script]
+xingchi-capture = type=http-response, pattern=^https://xingchiapi\.com/api/v1/auth/(login|login/2fa|refresh)$, requires-body=true, max-size=262144, script-path=https://cdn.jsdelivr.net/gh/jiuyueqingcheng/xingchi-surge-checkin-safe@cd1383696d6186dd76603f085529d8161fc32078/capture.js, timeout=10
+
+[MITM]
+hostname = %APPEND% xingchiapi.com
